@@ -1,0 +1,53 @@
+package com.example.lifetracker;
+import android.app.Activity;
+import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
+import android.util.Base64;
+import android.webkit.*;
+import android.widget.Toast;
+import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewClientCompat;
+
+public class MainActivity extends Activity {
+  private WebView web;
+  private ValueCallback<Uri[]> chooser;
+  private byte[] pending;
+  protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    web = new WebView(this); setContentView(web);
+    WebSettings s=web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true);
+    s.setAllowFileAccess(false); s.setAllowContentAccess(true);
+    WebViewAssetLoader loader = new WebViewAssetLoader.Builder().addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this)).build();
+    web.setWebViewClient(new WebViewClientCompat(){
+      @Override public WebResourceResponse shouldInterceptRequest(WebView w, WebResourceRequest r){return loader.shouldInterceptRequest(r.getUrl());}
+      @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return !"appassets.androidplatform.net".equals(r.getUrl().getHost());}
+    });
+    web.setWebChromeClient(new WebChromeClient(){
+      @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> value,FileChooserParams params){
+        if(chooser!=null)chooser.onReceiveValue(null);chooser=value;
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(Intent.createChooser(i,"Restore a tracker backup"),11);return true;
+      }
+    });
+    web.addJavascriptInterface(new Object(){
+      @JavascriptInterface public void saveFile(String filename,String mime,String content){
+        try{byte[] bytes=Base64.decode(content,Base64.DEFAULT);runOnUiThread(()->{
+          pending=bytes; Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
+          i.setType(mime);i.putExtra(Intent.EXTRA_TITLE,filename.replace('/','_'));startActivityForResult(i,12);
+        });}catch(Exception e){runOnUiThread(()->Toast.makeText(MainActivity.this,"Export error",Toast.LENGTH_SHORT).show());}
+      }
+    },"AndroidBridge");
+    web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+  }
+  @Override protected void onActivityResult(int code,int result,Intent data){
+    super.onActivityResult(code,result,data);
+    if(code==11){if(chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}}
+    if(code==12){if(result==RESULT_OK&&data!=null&&data.getData()!=null&&pending!=null){
+      try(java.io.OutputStream o=getContentResolver().openOutputStream(data.getData())){if(o!=null)o.write(pending);}
+      catch(Exception e){Toast.makeText(this,"File save failed",Toast.LENGTH_SHORT).show();}}
+      pending=null;
+    }
+  }
+  @Override protected void onDestroy(){web.destroy();super.onDestroy();}
+}
