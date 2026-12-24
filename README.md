@@ -2,6 +2,13 @@
 
 An Android WebView wrapper for the offline tracker. It supports reusable **Social and Personal** category check-ins with dated descriptions, **Quarterly Projects** with notes and progress, an interactive calendar and graphical **weekly/monthly/quarterly** summaries.
 
+## Use on the web or your phone
+1. In GitHub, open `Settings` > `Pages` and select **GitHub Actions** as the build and deployment source.
+2. Push to `main`, or run **Actions** > **Deploy GitHub Pages**. Open the published URL shown by the successful workflow.
+3. On Android Chrome, open the published site and use the browser menu > **Install app** or **Add to Home screen**. On iPhone, open it in Safari, tap **Share**, then **Add to Home Screen**.
+
+The website is designed to reflow on small screens and keeps a cached copy for offline launches after the first visit. Your data stays in that browser's local storage and does not sync to the Android app or other devices. Back up your data before clearing browser storage.
+
 ## Make an APK with GitHub
 1. Create a blank GitHub repository, e.g. `my-life-tracker`.
 2. Extract this ZIP, then upload **its contents** (including the hidden `.github` folder) to the repository's `main` branch.
