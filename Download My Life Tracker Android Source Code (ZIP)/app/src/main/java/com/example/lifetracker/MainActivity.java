@@ -2,10 +2,13 @@ package com.example.lifetracker;
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
+import android.content.ClipData;
 import android.net.Uri;
 import android.util.Base64;
 import android.webkit.*;
 import android.widget.Toast;
+import java.util.ArrayList;
+import java.util.Locale;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 
@@ -26,8 +29,20 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(new WebChromeClient(){
       @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> value,FileChooserParams params){
         if(chooser!=null)chooser.onReceiveValue(null);chooser=value;
-        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);
-        startActivityForResult(Intent.createChooser(i,"Restore a tracker backup"),11);return true;
+        ArrayList<String> mimeTypes=new ArrayList<>();boolean restore=false;
+        for(String accepted:params.getAcceptTypes()){
+          if(accepted==null)continue;
+          for(String type:accepted.split(",")){
+            type=type.trim().toLowerCase(Locale.ROOT);
+            if(type.startsWith("."))continue;
+            if(type.equals("application/json"))restore=true;
+            if(type.startsWith("image/")||type.startsWith("audio/")||type.startsWith("video/")||type.equals("application/json"))mimeTypes.add(type);
+          }
+        }
+        Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.setType(restore?"application/json":"*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        if(!mimeTypes.isEmpty())i.putExtra(Intent.EXTRA_MIME_TYPES,mimeTypes.toArray(new String[0]));
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,params.getMode()==FileChooserParams.MODE_OPEN_MULTIPLE);
+        startActivityForResult(Intent.createChooser(i,restore?"Restore a tracker backup":"Select activity media"),11);return true;
       }
     });
     web.addJavascriptInterface(new Object(){
@@ -42,7 +57,15 @@ public class MainActivity extends Activity {
   }
   @Override protected void onActivityResult(int code,int result,Intent data){
     super.onActivityResult(code,result,data);
-    if(code==11){if(chooser!=null){chooser.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);chooser=null;}}
+    if(code==11){if(chooser!=null){
+      Uri[] selected=null;
+      if(result==RESULT_OK&&data!=null){
+        ClipData clips=data.getClipData();
+        if(clips!=null){selected=new Uri[clips.getItemCount()];for(int index=0;index<clips.getItemCount();index++)selected[index]=clips.getItemAt(index).getUri();}
+        else if(data.getData()!=null)selected=new Uri[]{data.getData()};
+      }
+      chooser.onReceiveValue(selected);chooser=null;
+    }}
     if(code==12){if(result==RESULT_OK&&data!=null&&data.getData()!=null&&pending!=null){
       try(java.io.OutputStream o=getContentResolver().openOutputStream(data.getData())){if(o!=null)o.write(pending);}
       catch(Exception e){Toast.makeText(this,"File save failed",Toast.LENGTH_SHORT).show();}}
